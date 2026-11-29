@@ -127,6 +127,13 @@ impl<S: System> Engine<S> {
         self.sys.state_changed(self.enabled, self.opts.autocorrect);
     }
 
+    /// Tells the engine which layouts were in use before it started, most recent first:
+    /// they break ties between ru and uk until the user's typing says otherwise.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn set_recent(&mut self, recent: Vec<usize>) {
+        self.recent = recent;
+    }
+
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn set_caps(&mut self, on: bool) {
         self.caps = on;
@@ -643,6 +650,19 @@ mod tests {
         let mut e = engine(1);
         type_as(&mut e, Lang::Ru, "руддщ?");
         assert_eq!(e.sys.text, "hello?");
+    }
+
+    /// "не" is equally at home in ru and uk: the layout used last before startup gets it.
+    #[test]
+    fn seeded_history_breaks_ties() {
+        for (seed, expected) in [(vec![2], 2), (vec![1, 2], 1), (vec![0, 2, 1], 2)] {
+            let mut e = engine(0);
+            e.sys.layouts = vec![Some(Lang::En), Some(Lang::Uk), Some(Lang::Ru)];
+            e.set_recent(seed.clone());
+            type_as(&mut e, Lang::En, "yt ");
+            assert_eq!(e.sys.text, "не ");
+            assert_eq!(e.sys.layout, expected, "history {seed:?}");
+        }
     }
 
     #[test]

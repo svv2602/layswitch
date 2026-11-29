@@ -564,7 +564,12 @@ pub fn run(cfg: Config, detector: Detector) -> Result<()> {
         menu,
     };
     let opts = Options { auto_switch: cfg.auto_switch, autocorrect: cfg.autocorrect, hotkey };
-    let engine = Engine::new(sys, detector, opts, config::load_ignored());
+    let mut engine = Engine::new(sys, detector, opts, config::load_ignored());
+    // Without this the first word that reads the same in ru and uk goes to whichever
+    // of the two the system happens to list first.
+    let recent = engine.sys.sources.history();
+    info!("layouts by last use: {recent:?}");
+    engine.set_recent(recent);
     APP.with(|app| {
         *app.borrow_mut() = Some(App { engine, tap: ptr::null_mut(), tap_hotkey, tap_started: None, app_layouts })
     });
@@ -597,6 +602,10 @@ pub fn print_layouts() -> Result<()> {
     for (lang, m) in &patched {
         println!("table {}: {} is {:?} here (xkb: {:?})", lang.name(), key(m), m.actual.unwrap_or(' '), m.expected);
     }
+    let recent = sources.history();
+    let list = sources.list();
+    let recent: Vec<&str> = recent.iter().map(|&i| list[i].id.as_str()).collect();
+    println!("by last use: {}", recent.join(", "));
     println!("accessibility permission: {}", if trusted(false) { "granted" } else { "not granted" });
     Ok(())
 }

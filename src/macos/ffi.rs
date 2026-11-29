@@ -85,6 +85,10 @@ unsafe extern "C" {
     ) -> CFDictionaryRef;
     pub fn CFGetTypeID(cf: CFTypeRef) -> c_ulong;
     pub fn CFStringGetTypeID() -> c_ulong;
+    pub fn CFArrayGetTypeID() -> c_ulong;
+    pub fn CFDictionaryGetTypeID() -> c_ulong;
+    pub fn CFDictionaryGetValue(dict: CFDictionaryRef, key: *const c_void) -> *const c_void;
+    pub fn CFPreferencesCopyAppValue(key: CFStringRef, application: CFStringRef) -> CFTypeRef;
     pub fn CFMachPortCreateRunLoopSource(allocator: *const c_void, port: CFMachPortRef, order: isize) -> CFRunLoopSourceRef;
     pub fn CFRunLoopGetMain() -> CFRunLoopRef;
     pub fn CFRunLoopAddSource(rl: CFRunLoopRef, source: CFRunLoopSourceRef, mode: CFStringRef);

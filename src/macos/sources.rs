@@ -5,6 +5,7 @@ use std::ptr;
 use std::time::{Duration, Instant};
 
 use log::{info, warn};
+use objc2::rc::Retained;
 use objc2_foundation::NSString;
 
 use super::ffi::*;
@@ -215,6 +216,42 @@ impl Sources {
         // A layout enabled since the last refresh.
         self.refresh();
         self.list.iter().position(|s| s.id == id)
+    }
+
+    /// Layouts in the order the user last had them selected, most recent first.
+    ///
+    /// macOS keeps this list in the HIToolbox preferences. The key is not documented,
+    /// so anything unexpected there simply means "no history".
+    pub fn history(&mut self) -> Vec<usize> {
+        let cf = |s: &str| NSString::from_str(s);
+        let (key, app, name_key) =
+            (cf("AppleInputSourceHistory"), cf("com.apple.HIToolbox"), cf("KeyboardLayout Name"));
+        let ptr = |s: &Retained<NSString>| Retained::as_ptr(s) as *const c_void;
+        let mut order = Vec::new();
+        unsafe {
+            let array = CFPreferencesCopyAppValue(ptr(&key), ptr(&app));
+            if array.is_null() {
+                return order;
+            }
+            if CFGetTypeID(array) == CFArrayGetTypeID() {
+                for i in 0..CFArrayGetCount(array) {
+                    let entry = CFArrayGetValueAtIndex(array, i);
+                    if entry.is_null() || CFGetTypeID(entry) != CFDictionaryGetTypeID() {
+                        continue;
+                    }
+                    // Absent for input methods, which are not layouts anyway.
+                    let Some(name) = cf_string(CFDictionaryGetValue(entry, ptr(&name_key))) else { continue };
+                    let id = format!("com.apple.keylayout.{name}");
+                    if let Some(idx) = self.list().iter().position(|s| s.id == id)
+                        && !order.contains(&idx)
+                    {
+                        order.push(idx);
+                    }
+                }
+            }
+            CFRelease(array);
+        }
+        order
     }
 
     pub fn select(&mut self, idx: usize) -> bool {
