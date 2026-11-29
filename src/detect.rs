@@ -97,8 +97,9 @@ impl Detector {
                 } else {
                     continue;
                 };
-                // Unused layouts rank after recent ones, in KDE order.
-                let recency = recent.iter().position(|&r| r == idx).unwrap_or(recent.len() + idx);
+                // Layouts not used yet rank after recent ones; among them the better score wins,
+                // not the order they happen to be listed in.
+                let recency = recent.iter().position(|&r| r == idx).unwrap_or(recent.len());
                 let mut word = layout::decode(lang, &strokes[..*replay], caps)?;
                 word.extend(trailing.iter());
                 let better = match &best {
@@ -168,6 +169,26 @@ pub(crate) mod tests {
         assert_eq!(check(Lang::En, "rfnfkjut").as_deref(), Some("каталоге"));
         // Jargon.
         assert_eq!(check(Lang::En, "rjvvbn").as_deref(), Some("коммит"));
+    }
+
+    /// The same keys spell a word in both ru and uk; before either layout was used,
+    /// the language where the word is more common wins, whatever the order of the layouts.
+    #[test]
+    fn cold_start_prefers_the_likelier_language() {
+        for layouts in [
+            [Some(Lang::En), Some(Lang::Ru), Some(Lang::Uk)],
+            [Some(Lang::En), Some(Lang::Uk), Some(Lang::Ru)],
+        ] {
+            let target = |text: &str, recent: &[usize]| {
+                let strokes = layout::encode(Lang::En, text).unwrap();
+                DETECTOR.decide(&strokes, false, 0, &layouts, recent).and_then(|s| layouts[s.target])
+            };
+            assert_eq!(target("ghbdtn", &[0]), Some(Lang::Ru), "{layouts:?}");
+            assert_eq!(target("ghbdsn", &[0]), Some(Lang::Uk), "{layouts:?}");
+            // Once a Cyrillic layout has been used, it keeps winning the ties.
+            let uk = layouts.iter().position(|l| *l == Some(Lang::Uk)).unwrap();
+            assert_eq!(target("ghbdtn", &[0, uk]), Some(Lang::Uk), "{layouts:?}");
+        }
     }
 
     #[test]
