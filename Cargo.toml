@@ -6,12 +6,36 @@ edition = "2024"
 [dependencies]
 anyhow = "1.0.104"
 env_logger = "0.11.11"
-evdev = "0.13.2"
-ksni = { version = "0.3.6", default-features = false, features = ["async-io", "blocking"] }
 log = "0.4.34"
 serde = { version = "1.0.229", features = ["derive"] }
 toml = "1.1.8"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev = "0.13.2"
+ksni = { version = "0.3.6", default-features = false, features = ["async-io", "blocking"] }
 zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSNotification", "NSString"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    "NSApplication",
+    "NSButton",
+    "NSCell",
+    "NSControl",
+    "NSImage",
+    "NSMenu",
+    "NSMenuItem",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSStatusItem",
+    "NSView",
+    "NSWorkspace",
+] }
 
 [profile.release]
 panic = "abort"

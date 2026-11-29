@@ -1,8 +1,10 @@
-//! Keyboard layout tables: evdev key + shift -> character for us / ru / ua.
+//! Keyboard layout tables: key + shift -> character for us / ru / ua.
 //!
 //! Tables mirror the default xkb variants: `us`, `ru` (winkeys), `ua` (unicode).
 
-use evdev::KeyCode;
+use std::sync::OnceLock;
+
+use crate::key::KeyCode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Lang {
@@ -15,6 +17,7 @@ impl Lang {
     pub const ALL: [Lang; 3] = [Lang::En, Lang::Ru, Lang::Uk];
 
     /// Maps an xkb short layout name (as reported by KDE) to a supported language.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn from_xkb(short: &str) -> Option<Lang> {
         match short {
             "us" | "gb" | "en" => Some(Lang::En),
@@ -118,12 +121,38 @@ const TABLE: &[(KeyCode, [char; 6])] = &[
     (KeyCode::KEY_SPACE, [' ', ' ', ' ', ' ', ' ', ' ']),
 ];
 
+/// Built-in tables with cells replaced by what the system layouts really produce.
+static CUSTOM: OnceLock<Vec<(KeyCode, [char; 6])>> = OnceLock::new();
+
+fn table() -> &'static [(KeyCode, [char; 6])] {
+    CUSTOM.get().map_or(TABLE, Vec::as_slice)
+}
+
+/// Overrides table cells (`lang`, key, shift -> char) for systems whose layouts differ from xkb.
+/// Works once, and only before the first lookup that matters: call it at startup.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn customize(cells: impl IntoIterator<Item = (Lang, KeyCode, bool, char)>) {
+    let mut table = TABLE.to_vec();
+    for (lang, key, shift, c) in cells {
+        if let Some((_, chars)) = table.iter_mut().find(|(k, _)| *k == key) {
+            chars[lang.col() + shift as usize] = c;
+        }
+    }
+    let _ = CUSTOM.set(table);
+}
+
+/// Keys the tables cover.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn table_keys() -> impl Iterator<Item = KeyCode> {
+    table().iter().map(|(k, _)| *k)
+}
+
 /// A typed key together with the shift state at the moment of pressing.
 pub type Stroke = (KeyCode, bool);
 
 /// Character produced by `key` in `lang`. Caps Lock affects letters only, like xkb does.
 pub fn char_of(lang: Lang, key: KeyCode, shift: bool, caps: bool) -> Option<char> {
-    let (_, chars) = TABLE.iter().find(|(k, _)| *k == key)?;
+    let (_, chars) = table().iter().find(|(k, _)| *k == key)?;
     let lower = chars[lang.col()];
     let upper = if lower.is_alphabetic() { shift ^ caps } else { shift };
     Some(chars[lang.col() + upper as usize])
@@ -131,7 +160,7 @@ pub fn char_of(lang: Lang, key: KeyCode, shift: bool, caps: bool) -> Option<char
 
 /// Key and shift state that produce `c` in `lang`.
 pub fn key_of(lang: Lang, c: char, caps: bool) -> Option<Stroke> {
-    TABLE.iter().find_map(|(k, chars)| {
+    table().iter().find_map(|(k, chars)| {
         let lower = chars[lang.col()];
         let alpha = lower.is_alphabetic();
         if lower == c {

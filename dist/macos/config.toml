@@ -1,0 +1,33 @@
+# ~/.config/layswitch/config.toml — all keys are optional.
+
+# Fix words typed in the wrong layout on space / punctuation.
+auto_switch = true
+
+# Fix one-letter typos (пртвет -> привет). Off by default: names and slang get "fixed" too.
+autocorrect = false
+
+# Hotkey, by its evdev name. A modifier (KEY_RIGHTALT = right Option, KEY_RIGHTMETA = right
+# Command, KEY_RIGHTCTRL, KEY_RIGHTSHIFT, KEY_LEFTALT...) works when tapped on its own;
+# any other key (KEY_F13...KEY_F20, KEY_F1...KEY_F12) is taken over completely.
+#   hotkey        — undo the last auto fix / convert the current or last word
+#   Shift+hotkey  — toggle auto mode
+#   Ctrl+hotkey   — convert the selected text
+hotkey = "KEY_RIGHTALT"
+
+# Pause after a layout switch before retyping, ms. Raise if the letters that follow
+# a correction come out in the old layout.
+switch_delay_ms = 30
+
+# Threshold for switching words that are not in the dictionary. Higher = more cautious.
+lm_margin = 1.0
+min_lm_len = 4
+
+notifications = true
+
+# Layout to select whenever an application comes to the front: "en", "ru" or "uk".
+# The key is the application's name as the Dock shows it, or its bundle id
+# (`osascript -e 'id of app "Safari"'`). This table must stay at the end of the file.
+[app_layouts]
+# Terminal = "en"
+# "com.microsoft.VSCode" = "en"
+# Telegram = "ru"

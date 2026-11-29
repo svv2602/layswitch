@@ -2,10 +2,10 @@
 
 use std::collections::HashSet;
 
-use evdev::KeyCode;
 use log::{debug, info, warn};
 
 use crate::detect::Detector;
+use crate::key::KeyCode;
 use crate::layout::{self, Lang, Stroke};
 
 /// Everything the engine needs from the outside world.
@@ -127,6 +127,7 @@ impl<S: System> Engine<S> {
         self.sys.state_changed(self.enabled, self.opts.autocorrect);
     }
 
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn set_caps(&mut self, on: bool) {
         self.caps = on;
     }
@@ -473,7 +474,11 @@ impl<S: System> Engine<S> {
     fn convert_selection(&mut self) {
         self.reset();
         let Some(text) = self.sys.primary_selection().filter(|t| !t.is_empty()) else {
-            self.sys.notify("Нет выделенного текста (нужен wl-clipboard)");
+            self.sys.notify(if cfg!(target_os = "linux") {
+                "Нет выделенного текста (нужен wl-clipboard)"
+            } else {
+                "Нет выделенного текста"
+            });
             return;
         };
         let layouts = self.sys.layouts();
