@@ -9,6 +9,9 @@ pub struct Detector {
     pub lm_margin: f32,
     /// Minimum word length for the language-model fallback.
     pub min_lm_len: usize,
+    /// Language that gets the words which read the same in two layouts (ru and uk),
+    /// regardless of which of them was used last.
+    pub prefer: Option<Lang>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -104,8 +107,16 @@ impl Detector {
                 word.extend(trailing.iter());
                 let better = match &best {
                     None => true,
-                    // Same text in ru and uk: take the layout used most recently.
-                    Some((b, r, sw)) if sw.word == word => recency < *r || (recency == *r && score > *b),
+                    // Same text in ru and uk: take the preferred language if one is set,
+                    // otherwise the layout used most recently.
+                    Some((b, r, sw)) if sw.word == word => {
+                        let preferred = |i: usize| self.prefer.is_some() && layouts[i] == self.prefer;
+                        match (preferred(idx), preferred(sw.target)) {
+                            (true, false) => true,
+                            (false, true) => false,
+                            _ => recency < *r || (recency == *r && score > *b),
+                        }
+                    }
                     Some((b, _, _)) => score > *b,
                 };
                 if better {
@@ -146,7 +157,7 @@ pub(crate) mod tests {
     use std::sync::LazyLock;
 
     pub static DETECTOR: LazyLock<Detector> =
-        LazyLock::new(|| Detector { dicts: Dicts::builtin(), lm_margin: 1.0, min_lm_len: 4 });
+        LazyLock::new(|| Detector { dicts: Dicts::builtin(), lm_margin: 1.0, min_lm_len: 4, prefer: None });
 
     const LAYOUTS: [Option<Lang>; 3] = [Some(Lang::En), Some(Lang::Ru), Some(Lang::Uk)];
 
@@ -189,6 +200,27 @@ pub(crate) mod tests {
             let uk = layouts.iter().position(|l| *l == Some(Lang::Uk)).unwrap();
             assert_eq!(target("ghbdtn", &[0, uk]), Some(Lang::Uk), "{layouts:?}");
         }
+    }
+
+    /// With a preferred language, ambiguous words go there even if the other layout was used last.
+    #[test]
+    fn preferred_language_wins_ties() {
+        for (prefer, other) in [(Lang::Ru, Lang::Uk), (Lang::Uk, Lang::Ru)] {
+            let det = Detector { dicts: Dicts::builtin(), lm_margin: 1.0, min_lm_len: 4, prefer: Some(prefer) };
+            for layouts in [[Some(Lang::En), Some(prefer), Some(other)], [Some(Lang::En), Some(other), Some(prefer)]] {
+                let other_idx = layouts.iter().position(|l| *l == Some(other)).unwrap();
+                let target = |text: &str| {
+                    let strokes = layout::encode(Lang::En, text).unwrap();
+                    det.decide(&strokes, false, 0, &layouts, &[0, other_idx]).and_then(|s| layouts[s.target])
+                };
+                assert_eq!(target("yt"), Some(prefer), "не, {layouts:?}");
+                assert_eq!(target("nfr"), Some(prefer), "так, {layouts:?}");
+            }
+        }
+        // Words that exist in one language only are not affected.
+        let det = Detector { dicts: Dicts::builtin(), lm_margin: 1.0, min_lm_len: 4, prefer: Some(Lang::Ru) };
+        let strokes = layout::encode(Lang::En, "ghbdsn").unwrap();
+        assert_eq!(det.decide(&strokes, false, 0, &LAYOUTS, &[0, 1]).map(|s| s.word).as_deref(), Some("привіт"));
     }
 
     #[test]

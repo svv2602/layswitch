@@ -42,6 +42,8 @@ pub struct Config {
     pub lm_margin: f32,
     /// Minimum length of a word for the language-model fallback.
     pub min_lm_len: usize,
+    /// "ru" or "uk": the language that gets words spelled the same in both.
+    pub prefer: Option<String>,
     pub notifications: bool,
     /// Substrings of device names to leave alone (Linux).
     pub exclude_devices: Vec<String>,
@@ -60,6 +62,7 @@ impl Default for Config {
             switch_delay_ms: 30,
             lm_margin: 1.0,
             min_lm_len: 4,
+            prefer: None,
             notifications: true,
             exclude_devices: Vec::new(),
             app_layouts: BTreeMap::new(),

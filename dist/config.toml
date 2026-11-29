@@ -19,6 +19,10 @@ switch_delay_ms = 30
 lm_margin = 1.0
 min_lm_len = 4
 
+# Words spelled the same in Russian and Ukrainian (не, так) go to the Cyrillic layout used last.
+# Set "ru" or "uk" to always send them to that language instead.
+# prefer = "ru"
+
 notifications = true
 
 # Substrings of keyboard names to leave alone (see `layswitch` log for names).

@@ -591,6 +591,7 @@ mod tests {
             dicts: Dicts::builtin(),
             lm_margin: DETECTOR.lm_margin,
             min_lm_len: DETECTOR.min_lm_len,
+            prefer: None,
         };
         Engine::new(
             field,

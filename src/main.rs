@@ -33,22 +33,31 @@ use detect::Detector;
 use dict::{Dict, Dicts};
 use layout::Lang;
 
-fn detector(cfg: &Config) -> Detector {
+fn detector(cfg: &Config) -> Result<Detector> {
+    let prefer = match &cfg.prefer {
+        Some(name) => Some(
+            Lang::ALL
+                .into_iter()
+                .find(|l| l.name() == name)
+                .ok_or_else(|| anyhow!("prefer = {name:?}: expected \"en\", \"ru\" or \"uk\""))?,
+        ),
+        None => None,
+    };
     let mut dicts = Dicts::builtin();
     dicts.add_user_words(config::load_words());
-    Detector { dicts, lm_margin: cfg.lm_margin, min_lm_len: cfg.min_lm_len }
+    Ok(Detector { dicts, lm_margin: cfg.lm_margin, min_lm_len: cfg.min_lm_len, prefer })
 }
 
 fn run(cfg: Config) -> Result<()> {
     let started = Instant::now();
-    let detector = detector(&cfg);
+    let detector = detector(&cfg)?;
     info!("dictionaries loaded in {:?}", started.elapsed());
     platform::run(cfg, detector)
 }
 
 /// Prints what the detector would do with each word, as if typed in its own script's layout.
-fn check(cfg: &Config, words: &[String]) {
-    let det = detector(cfg);
+fn check(cfg: &Config, words: &[String]) -> Result<()> {
+    let det = detector(cfg)?;
     let layouts = [Some(Lang::En), Some(Lang::Ru), Some(Lang::Uk)];
     for w in words {
         let Some((cur, strokes)) =
@@ -65,6 +74,7 @@ fn check(cfg: &Config, words: &[String]) {
             },
         }
     }
+    Ok(())
 }
 
 /// Measures the language-model fallback on words the dictionaries do not contain.
@@ -95,6 +105,7 @@ fn eval() {
             dicts: Dicts::from_dicts(texts.iter().map(|(l, t)| Dict::from_freq_list(*l, t, TRAIN)).collect()),
             lm_margin: margin,
             min_lm_len: 4,
+            prefer: None,
         };
         println!("margin {margin}");
         for (i, words) in &tests {
@@ -132,10 +143,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         None | Some("run") => run(cfg),
-        Some("check") => {
-            check(&cfg, &args[1..]);
-            Ok(())
-        }
+        Some("check") => check(&cfg, &args[1..]),
         Some("layouts") => platform::print_layouts(),
         Some("eval") => {
             eval();
